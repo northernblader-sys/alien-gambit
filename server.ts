@@ -763,6 +763,12 @@ async function startServer() {
     next();
   });
 
+  // Lightweight liveness endpoint for uptime monitors (GET and HEAD).
+  app.get('/health', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).json({ ok: true, uptime: Math.round(process.uptime()) });
+  });
+
   app.get('/.well-known/assetlinks.json', (_req, res) => {
     res.setHeader('Content-Type', 'application/json');
     res.setHeader('Cache-Control', 'public, max-age=300');
