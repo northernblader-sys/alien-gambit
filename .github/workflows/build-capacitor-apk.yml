@@ -36,16 +36,25 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v4
-        with:
-          packages: |
-            platform-tools
-            platforms;android-36
-            build-tools;36.0.0
-
-      - name: Accept Android SDK licenses
-        run: yes | sdkmanager --licenses >/dev/null || true
+      - name: Configure Android SDK
+        run: |
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_DIR" >> "$GITHUB_ENV"
+          SDKMANAGER=$(find "$SDK_DIR/cmdline-tools" -type f -name sdkmanager 2>/dev/null | sort -V | tail -n 1)
+          if [ -z "$SDKMANAGER" ]; then
+            SDKMANAGER=$(command -v sdkmanager || true)
+          fi
+          if [ -n "$SDKMANAGER" ]; then
+            yes | "$SDKMANAGER" --licenses >/dev/null || true
+            if [ ! -d "$SDK_DIR/platforms/android-36" ]; then
+              "$SDKMANAGER" "platforms;android-36"
+            fi
+            if [ ! -d "$SDK_DIR/build-tools/36.0.0" ] && [ ! -d "$SDK_DIR/build-tools/36.1.0" ]; then
+              "$SDKMANAGER" "build-tools;36.0.0"
+            fi
+          fi
+          echo "$SDK_DIR/platform-tools" >> "$GITHUB_PATH"
 
       - name: Install dependencies
         run: |
@@ -98,6 +107,7 @@ jobs:
           KEY_ALIAS: ${{ secrets.CAPACITOR_KEY_ALIAS }}
           KEY_PASS: ${{ secrets.CAPACITOR_KEY_PASSWORD }}
         run: |
+          echo "sdk.dir=$ANDROID_HOME" > android/local.properties
           chmod +x android/gradlew
           (cd android && ./gradlew assembleRelease)
 
@@ -119,7 +129,12 @@ jobs:
               -dname "CN=Astral Fantasy, OU=Mobile, O=Astral Gaming, L=London, ST=UK, C=GB"
           fi
 
-          BUILD_TOOLS=$(ls -d "$ANDROID_HOME/build-tools"/* | sort -V | tail -n 1)
+          BUILD_TOOLS=""
+          for dir in $(ls -d "$ANDROID_HOME/build-tools"/* | sort -V); do
+            if [ -x "$dir/apksigner" ] && [ -x "$dir/zipalign" ]; then
+              BUILD_TOOLS="$dir"
+            fi
+          done
           UNSIGNED_APK="android/app/build/outputs/apk/release/app-release-unsigned.apk"
           ALIGNED_APK="app-release-aligned.apk"
           SIGNED_APK="app-release-signed.apk"
