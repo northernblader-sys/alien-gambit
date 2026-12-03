@@ -1,0 +1,12 @@
+{
+  "appId": "com.astralfantasy.app",
+  "appName": "Astral Fantasy",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#050507"
+  }
+}
